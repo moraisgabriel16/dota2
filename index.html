@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Match Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0c0a09;
+    --panel: #17130f;
+    --panel-2: #1f1912;
+    --line: #332a1f;
+    --blood: #b3251d;
+    --fire: #ff7a1a;
+    --gold: #c9a227;
+    --radiant: #3ecf8e;
+    --dire: #e0524a;
+    --text: #e9e2d3;
+    --muted: #8f8474;
+  }
+  * { box-sizing: border-box; }
+  @media (prefers-reduced-motion: reduce){ *{ animation: none !important; transition: none !important; } }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
+  body {
+    background-image:
+      radial-gradient(ellipse 900px 500px at 50% -10%, rgba(179,37,29,0.16), transparent 60%),
+      radial-gradient(ellipse 700px 400px at 90% 100%, rgba(62,207,142,0.06), transparent 60%);
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 20px 80px; }
+  header { margin-bottom: 32px; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.18em; color: var(--fire); text-transform: uppercase; margin-bottom: 10px; }
+  h1 { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: clamp(36px, 7vw, 56px); letter-spacing: 0.02em; text-transform: uppercase; margin: 0 0 8px; color: #fff; text-shadow: 0 0 24px rgba(255,122,26,0.3); }
+  .sub { color: var(--muted); font-size: 15px; max-width: 65ch; line-height: 1.5; }
+
+  .search-card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px 20px; margin-bottom: 28px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; }
+  input[type=text] { background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 3px; padding: 10px 12px; font-family: 'JetBrains Mono', monospace; font-size: 14px; width: 220px; }
+  input:focus { outline: 2px solid var(--fire); outline-offset: 1px; }
+  button { font-family: 'Oswald', sans-serif; letter-spacing: 0.05em; text-transform: uppercase; font-size: 13px; font-weight: 600; border: none; border-radius: 3px; padding: 11px 18px; cursor: pointer; transition: filter 0.15s ease, transform 0.1s ease; white-space: nowrap; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(180deg, var(--fire), var(--blood)); color: #fff; }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--fire); color: var(--fire); }
+
+  .status { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  .status.err { color: var(--blood); }
+
+  section.block { margin-bottom: 36px; display: none; }
+  section.block.show { display: block; }
+  .block h2 { font-family: 'Oswald', sans-serif; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+
+  .overview-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 720px){ .overview-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; }
+  .stat-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .stat-card .value { font-family: 'Oswald', sans-serif; font-size: 22px; color: #fff; }
+  .stat-card .value.win-radiant { color: var(--radiant); }
+  .stat-card .value.win-dire { color: var(--dire); }
+
+  .chart-card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px; }
+  .chart-legend { display: flex; gap: 18px; margin-bottom: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  td.num, th.num { text-align: right; font-family: 'JetBrains Mono', monospace; }
+  .team-table { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; overflow-x: auto; margin-bottom: 14px; }
+  .team-table.radiant { border-top: 3px solid var(--radiant); }
+  .team-table.dire { border-top: 3px solid var(--dire); }
+  .team-table .team-header { padding: 10px 14px; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .team-table.radiant .team-header { color: var(--radiant); }
+  .team-table.dire .team-header { color: var(--dire); }
+  .hero-cell { font-weight: 600; color: #fff; }
+  .name-cell { color: var(--muted); font-size: 12px; }
+
+  .timeline { position: relative; padding-left: 20px; border-left: 2px solid var(--line); }
+  .tl-item { position: relative; padding: 0 0 16px 16px; font-size: 13px; }
+  .tl-item::before { content: ''; position: absolute; left: -27px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); border: 2px solid var(--bg); }
+  .tl-item.kill::before { background: var(--dire); }
+  .tl-item.tower::before { background: var(--gold); }
+  .tl-item.roshan::before { background: #9b6bd1; }
+  .tl-item.rampage::before { background: var(--fire); box-shadow: 0 0 8px var(--fire); }
+  .tl-item.fb::before { background: var(--blood); }
+  .tl-time { font-family: 'JetBrains Mono', monospace; color: var(--muted); font-size: 11px; margin-right: 8px; }
+  .tl-item.rampage .tl-text { color: var(--fire); font-weight: 600; }
+
+  .bench-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .bench-player { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; }
+  .bench-player-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .bench-player-header .hero { font-family: 'Oswald', sans-serif; font-size: 15px; color: #fff; }
+  .bench-player-header .team-tag { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .bench-player-header .team-tag.radiant { color: var(--radiant); }
+  .bench-player-header .team-tag.dire { color: var(--dire); }
+  .bench-row { display: grid; grid-template-columns: 140px 1fr 46px; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 12px; }
+  .bench-label { color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .bench-bar-bg { background: var(--bg); border: 1px solid var(--line); border-radius: 2px; height: 8px; overflow: hidden; }
+  .bench-bar-fill { height: 100%; background: linear-gradient(90deg, var(--fire), var(--gold)); }
+  .bench-pct { font-family: 'JetBrains Mono', monospace; text-align: right; color: var(--gold); }
+
+  details { border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; }
+  details summary { cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--gold); }
+  details summary:hover { color: var(--fire); }
+
+  .match-row {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px;
+    padding: 10px 12px; margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .match-row .hero { font-family: 'Oswald', sans-serif; font-size: 14px; color: #fff; min-width: 140px; }
+  .match-row .result { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; }
+  .match-row .result.win { color: var(--radiant); }
+  .match-row .result.loss { color: var(--dire); }
+  .match-row .meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+  .match-row .parse-status { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--gold); margin-left: auto; }
+  .match-row .row-actions { margin-left: 8px; }
+
+  footer { margin-top: 40px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  footer a { color: var(--gold); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">OpenDota &middot; análise pós-partida</div>
+    <h1>Match Analyzer</h1>
+    <p class="sub">Cole o ID de uma partida do Dota 2 para ver resumo geral, vantagem de ouro/XP ao longo do tempo, linha do tempo de eventos e como cada jogador se saiu comparado à média do herói.</p>
+  </header>
+
+  <div class="search-card">
+    <label for="steamId">Steam ID (64 bits) ou Account ID do Dota 2</label>
+    <div class="row">
+      <input type="text" id="steamId" placeholder="ex: 76561198012345678 ou 51...">
+      <button class="btn-primary" id="loadRecentBtn">Buscar últimas 5 partidas</button>
+    </div>
+    <div class="status" id="recentStatus"></div>
+    <div id="recentMatches" style="margin-top: 12px;"></div>
+  </div>
+
+  <div class="search-card">
+    <label for="matchId">ID da partida</label>
+    <div class="row">
+      <input type="text" id="matchId" placeholder="ex: 8123456789" inputmode="numeric">
+      <button class="btn-primary" id="analyzeBtn">Analisar</button>
+      <button class="btn-ghost" id="copyBtn" style="display:none;">Copiar todos os dados</button>
+      <button class="btn-ghost" id="parseBtn" style="display:none;">Solicitar processamento (parse)</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <section class="block" id="overviewBlock">
+    <h2>Visão geral</h2>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </section>
+
+  <section class="block" id="chartBlock">
+    <h2>Vantagem de ouro &amp; XP por minuto</h2>
+    <div class="chart-card">
+      <div class="chart-legend">
+        <span><span class="swatch" style="background:var(--radiant)"></span>Vantagem Radiant</span>
+        <span><span class="swatch" style="background:var(--dire)"></span>Vantagem Dire</span>
+      </div>
+      <div id="goldChart"></div>
+      <div id="xpChart" style="margin-top: 16px;"></div>
+    </div>
+  </section>
+
+  <section class="block" id="playersBlock">
+    <h2>Jogadores</h2>
+    <div id="radiantTableWrap"></div>
+    <div id="direTableWrap"></div>
+  </section>
+
+  <section class="block" id="advancedBlock">
+    <h2>Detalhes avançados por jogador</h2>
+    <div class="bench-grid" id="advancedGrid"></div>
+  </section>
+
+  <section class="block" id="timelineBlock">
+    <h2>Linha do tempo de eventos</h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <section class="block" id="benchBlock">
+    <h2>Comparação com a média do herói (benchmarks)</h2>
+    <div class="bench-grid" id="benchGrid"></div>
+  </section>
+
+  <footer>
+    Dados via <a href="https://www.opendota.com/" target="_blank" rel="noopener">OpenDota API</a>. Gráficos de ouro/XP, linha do tempo e benchmarks exigem que a partida já tenha sido processada ("parseada") pelo OpenDota — a maioria das partidas públicas é processada automaticamente em minutos, mas partidas muito antigas ou privadas podem não ter esses dados.
+  </footer>
+</div>
+
+<script>
+const API = 'https://api.opendota.com/api';
+let heroIdMap = {};   // id -> localized_name
+let heroNameMap = {}; // internal npc name -> localized_name
+let itemMap = {};     // internal item name -> display name
+let abilityIdMap = {};// ability id -> display name
+let runeNames = { 0:'Dupla dano', 1:'Haste', 2:'Ilusão', 3:'Invisibilidade', 4:'Regeneração', 5:'Escudo', 6:'Vazio', 7:'Bounty', 8:'Arcane', 9:'Sabedoria', 12:'Bounty', 13:'Sabedoria', 14:'Cinza da fúria' };
+let benchCache = {};  // hero_id -> benchmark result
+let lastMatch = null;      // último objeto de partida carregado
+let lastBenchReport = [];  // percentis calculados por jogador, para o relatório de cópia
+let lastTimelineEvents = []; // eventos da linha do tempo, para o relatório de cópia
+
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+async function fetchJSON(url, tries = 3){
+  for (let i = 0; i < tries; i++){
+    const res = await fetch(url);
+    if (res.status === 429){ await sleep(1200 * (i + 1)); continue; }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+  throw new Error('rate limit persistente');
+}
+
+async function loadHeroConstants(){
+  if (Object.keys(heroIdMap).length) return;
+  const [consts, items, abilityIds, abilities] = await Promise.all([
+    fetchJSON(`${API}/constants/heroes`),
+    fetchJSON(`${API}/constants/items`),
+    fetchJSON(`${API}/constants/ability_ids`),
+    fetchJSON(`${API}/constants/abilities`),
+  ]);
+  Object.values(consts).forEach(h => {
+    heroIdMap[h.id] = h.localized_name;
+    heroNameMap[h.name] = h.localized_name;
+  });
+  Object.entries(items).forEach(([key, v]) => { itemMap[key] = v.dname || key; });
+  Object.entries(abilityIds).forEach(([id, name]) => {
+    const info = abilities[name];
+    abilityIdMap[id] = (info && info.dname) ? info.dname : name;
+  });
+}
+
+function itemName(key){ return itemMap[key] || key; }
+function abilityName(id){ return abilityIdMap[id] || `Habilidade #${id}`; }
+function runeName(key){
+  if (typeof key === 'number') return runeNames[key] || `Runa #${key}`;
+  return key;
+}
+
+function heroName(id){ return heroIdMap[id] || `Herói #${id}`; }
+function heroNameFromInternal(name){ return heroNameMap[name] || name; }
+
+function fmtTime(sec){
+  if (sec == null) return '--:--';
+  const s = Math.max(0, Math.round(sec));
+  const sign = s < 0 ? '-' : '';
+  const abs = Math.abs(s);
+  const m = Math.floor(abs / 60);
+  const r = abs % 60;
+  return `${sign}${m}:${String(r).padStart(2,'0')}`;
+}
+
+function setStatus(msg, isErr){
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status' + (isErr ? ' err' : '');
+}
+
+function showBlock(id, on){
+  document.getElementById(id).classList.toggle('show', !!on);
+}
+
+function hideAllBlocks(){
+  ['overviewBlock','chartBlock','playersBlock','advancedBlock','timelineBlock','benchBlock'].forEach(id => showBlock(id, false));
+}
+
+// ---------- OVERVIEW ----------
+function renderOverview(match){
+  const grid = document.getElementById('overviewGrid');
+  grid.innerHTML = '';
+  const win = match.radiant_win ? 'Radiant' : 'Dire';
+  const winClass = match.radiant_win ? 'win-radiant' : 'win-dire';
+  const cards = [
+    { label: 'Vencedor', value: win, cls: winClass },
+    { label: 'Duração', value: fmtTime(match.duration) },
+    { label: 'Modo de jogo', value: gameModeLabel(match.game_mode) },
+    { label: 'MMR médio', value: match.avg_mmr ? String(match.avg_mmr) : 'N/D' },
+  ];
+  cards.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'stat-card';
+    div.innerHTML = `<div class="label">${c.label}</div><div class="value ${c.cls || ''}">${c.value}</div>`;
+    grid.appendChild(div);
+  });
+  showBlock('overviewBlock', true);
+}
+
+function gameModeLabel(id){
+  const modes = { 1:'Todos os aleatórios', 2:'Todos os pick', 3:'Aleatório único', 4:'Solo mid', 5:'All draft (antigo)', 16:'Captain\u2019s Draft', 18:'Ability Draft', 22:'All Pick', 23:'Turbo' };
+  return modes[id] || `Modo #${id}`;
+}
+
+// ---------- CHART (gold/xp advantage) ----------
+function renderAdvChart(containerId, data, label){
+  const el = document.getElementById(containerId);
+  if (!data || !data.length){
+    el.innerHTML = `<div class="status">Sem dados de ${label} (partida não processada / parseada).</div>`;
+    return;
+  }
+  const w = 960, h = 140, padL = 40, padR = 10, padT = 10, padB = 20;
+  const innerW = w - padL - padR, innerH = h - padT - padB;
+  const maxAbs = Math.max(1, ...data.map(v => Math.abs(v)));
+  const n = data.length;
+  const x = i => padL + (i / Math.max(1, n - 1)) * innerW;
+  const y = v => padT + innerH / 2 - (v / maxAbs) * (innerH / 2);
+  const zeroY = y(0);
+
+  let radiantPath = `M ${x(0)} ${zeroY} `;
+  let direPath = `M ${x(0)} ${zeroY} `;
+  data.forEach((v, i) => {
+    const yy = y(v);
+    radiantPath += `L ${x(i)} ${v >= 0 ? yy : zeroY} `;
+    direPath += `L ${x(i)} ${v < 0 ? yy : zeroY} `;
+  });
+  radiantPath += `L ${x(n-1)} ${zeroY} Z`;
+  direPath += `L ${x(n-1)} ${zeroY} Z`;
+
+  let linePath = `M ${x(0)} ${y(data[0])} `;
+  data.forEach((v, i) => { linePath += `L ${x(i)} ${y(v)} `; });
+
+  const labelStep = Math.max(1, Math.round(n / 8));
+  let ticks = '';
+  for (let i = 0; i < n; i += labelStep){
+    ticks += `<text x="${x(i)}" y="${h - 4}" font-size="9" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">${i}m</text>`;
+  }
+
+  el.innerHTML = `
+    <div style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;">${label}</div>
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:${h}px; display:block;">
+      <line x1="${padL}" y1="${zeroY}" x2="${w - padR}" y2="${zeroY}" stroke="var(--line)" stroke-width="1"/>
+      <path d="${radiantPath}" fill="var(--radiant)" fill-opacity="0.35" stroke="none"/>
+      <path d="${direPath}" fill="var(--dire)" fill-opacity="0.35" stroke="none"/>
+      <path d="${linePath}" fill="none" stroke="var(--gold)" stroke-width="1.5"/>
+      ${ticks}
+    </svg>
+  `;
+}
+
+// ---------- PLAYER TABLES ----------
+function playerRow(p, duration){
+  const min = Math.max(1/60, duration / 60);
+  const heroDmgMin = Math.round((p.hero_damage || 0) / min);
+  return `
+    <tr>
+      <td class="hero-cell">${heroName(p.hero_id)}</td>
+      <td class="name-cell">${p.personaname || (p.account_id ? 'id ' + p.account_id : 'Anônimo')}</td>
+      <td class="num">${p.kills}/${p.deaths}/${p.assists}</td>
+      <td class="num">${p.gold_per_min ?? '-'}</td>
+      <td class="num">${p.xp_per_min ?? '-'}</td>
+      <td class="num">${(p.last_hits ?? '-')}/${(p.denies ?? '-')}</td>
+      <td class="num">${p.hero_damage != null ? p.hero_damage.toLocaleString('pt-BR') : '-'}</td>
+      <td class="num">${heroDmgMin}</td>
+      <td class="num">${p.hero_healing != null ? p.hero_healing.toLocaleString('pt-BR') : '-'}</td>
+      <td class="num">${p.tower_damage != null ? p.tower_damage.toLocaleString('pt-BR') : '-'}</td>
+      <td class="num">${p.net_worth != null ? p.net_worth.toLocaleString('pt-BR') : '-'}</td>
+    </tr>
+  `;
+}
+
+function renderPlayerTables(match){
+  const players = match.players || [];
+  const radiant = players.filter(p => p.player_slot < 128);
+  const dire = players.filter(p => p.player_slot >= 128);
+
+  const header = `
+    <tr>
+      <th>Herói</th><th>Jogador</th>
+      <th class="num">K/D/A</th><th class="num">GPM</th><th class="num">XPM</th>
+      <th class="num">LH/DN</th><th class="num">Dano em heróis</th><th class="num">Dano/min</th>
+      <th class="num">Cura</th><th class="num">Dano em torres</th><th class="num">Net worth</th>
+    </tr>
+  `;
+
+  document.getElementById('radiantTableWrap').innerHTML = `
+    <div class="team-table radiant">
+      <div class="team-header">Radiant</div>
+      <table>${header}<tbody>${radiant.map(p => playerRow(p, match.duration)).join('')}</tbody></table>
+    </div>
+  `;
+  document.getElementById('direTableWrap').innerHTML = `
+    <div class="team-table dire">
+      <div class="team-header">Dire</div>
+      <table>${header}<tbody>${dire.map(p => playerRow(p, match.duration)).join('')}</tbody></table>
+    </div>
+  `;
+  showBlock('playersBlock', true);
+}
+
+// ---------- TIMELINE ----------
+function buildingLabel(key){
+  if (!key) return 'Estrutura destruída';
+  const team = key.includes('goodguys') ? 'Radiant' : (key.includes('badguys') ? 'Dire' : '');
+  let what = 'Estrutura';
+  if (key.includes('tower')) {
+    const m = key.match(/tower(\d)_?(top|mid|bot)?/);
+    const tier = m ? m[1] : '?';
+    const lane = m && m[2] ? ({top:'Topo', mid:'Meio', bot:'Fundo'}[m[2]] || '') : '';
+    what = `Torre ${tier}${lane ? ' (' + lane + ')' : ''}`;
+  } else if (key.includes('rax')) {
+    const lane = (key.match(/top|mid|bot/) || [''])[0];
+    const laneLabel = ({top:'Topo', mid:'Meio', bot:'Fundo'})[lane] || '';
+    const type = key.includes('melee') ? 'Barraca (corpo a corpo)' : 'Barraca (à distância)';
+    what = `${type} ${laneLabel}`;
+  } else if (key.includes('fort') || key.includes('throne') || key.includes('ancient')) {
+    what = 'Ancient (base)';
+  }
+  return `${what} do ${team} destruída`;
+}
+
+function renderTimeline(match){
+  const events = [];
+
+  (match.objectives || []).forEach(obj => {
+    const time = obj.time;
+    if (obj.type === 'CHAT_MESSAGE_FIRSTBLOOD'){
+      events.push({ time, cls: 'fb', text: 'Primeiro sangue!' });
+    } else if (obj.type === 'building_kill'){
+      events.push({ time, cls: 'tower', text: buildingLabel(obj.key) });
+    } else if (obj.type === 'CHAT_MESSAGE_ROSHAN_KILL'){
+      const team = obj.team === 2 || obj.team === 0 ? 'Radiant' : 'Dire';
+      events.push({ time, cls: 'roshan', text: `Roshan morto (${team})` });
+    } else if (obj.type === 'CHAT_MESSAGE_AEGIS'){
+      events.push({ time, cls: 'roshan', text: 'Aegis coletado' });
+    } else if (obj.type === 'CHAT_MESSAGE_RAMPAGE'){
+      events.push({ time, cls: 'rampage', text: 'RAMPAGE!' });
+    }
+  });
+
+  (match.players || []).forEach(p => {
+    (p.kills_log || []).forEach(k => {
+      const victim = heroNameFromInternal(k.key);
+      events.push({ time: k.time, cls: 'kill', text: `${heroName(p.hero_id)} abateu ${victim}` });
+    });
+  });
+
+  events.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+  lastTimelineEvents = events;
+
+  const el = document.getElementById('timeline');
+  if (!events.length){
+    el.innerHTML = `<div class="status">Sem eventos disponíveis (partida não processada / parseada).</div>`;
+    showBlock('timelineBlock', true);
+    return;
+  }
+  el.innerHTML = events.map(e => `
+    <div class="tl-item ${e.cls}">
+      <span class="tl-time">${fmtTime(e.time)}</span><span class="tl-text">${e.text}</span>
+    </div>
+  `).join('');
+  showBlock('timelineBlock', true);
+}
+
+// ---------- DADOS AVANÇADOS ----------
+const MULTI_KILL_LABELS = { 2:'Double kill', 3:'Triple kill', 4:'Ultra kill', 5:'Rampage' };
+
+function extractAdvanced(p, duration){
+  const purchases = (p.purchase_log || [])
+    .slice().sort((a,b) => a.time - b.time)
+    .map(e => ({ time: e.time, name: itemName(e.key) }));
+
+  const skills = (p.ability_upgrades_arr || [])
+    .map((id, i) => ({ level: i + 1, name: abilityName(id) }));
+
+  const obsPlaced = (p.obs_log || []).length;
+  const obsLost = (p.obs_left_log || []).length;
+  const senPlaced = (p.sen_log || []).length;
+  const senLost = (p.sen_left_log || []).length;
+
+  const runeCounts = {};
+  (p.runes_log || []).forEach(r => {
+    const n = runeName(r.key);
+    runeCounts[n] = (runeCounts[n] || 0) + 1;
+  });
+
+  const multiKills = Object.entries(p.multi_kills || {})
+    .filter(([, count]) => count > 0)
+    .map(([n, count]) => `${MULTI_KILL_LABELS[n] || n + ' abates'} x${count}`);
+
+  const idx10 = Array.isArray(p.gold_t) ? Math.min(10, p.gold_t.length - 1) : -1;
+  const laning = idx10 >= 0 ? {
+    gold10: p.gold_t[idx10],
+    xp10: Array.isArray(p.xp_t) ? p.xp_t[idx10] : null,
+    lh10: Array.isArray(p.lh_t) ? p.lh_t[idx10] : null,
+  } : null;
+
+  return {
+    purchases, skills, obsPlaced, obsLost, senPlaced, senLost, runeCounts, multiKills,
+    stuns: p.stuns != null ? Number(p.stuns).toFixed(1) : null,
+    teamfight: p.teamfight_participation != null ? Math.round(p.teamfight_participation * 100) : null,
+    campsStacked: p.camps_stacked ?? null,
+    buybacks: (p.buyback_log || []).length,
+    laning,
+  };
+}
+
+function renderAdvanced(match){
+  const grid = document.getElementById('advancedGrid');
+  const players = match.players || [];
+  grid.innerHTML = players.map(p => {
+    const isDire = p.player_slot >= 128;
+    const adv = extractAdvanced(p, match.duration);
+
+    const itemsHtml = adv.purchases.length
+      ? `<details><summary>Build de itens (${adv.purchases.length})</summary>
+          <div class="status" style="margin-top:6px;">${adv.purchases.map(i => `${fmtTime(i.time)} — ${i.name}`).join('<br>')}</div>
+         </details>`
+      : `<div class="status">Sem log de compras (partida não parseada)</div>`;
+
+    const skillsHtml = adv.skills.length
+      ? `<details><summary>Ordem de habilidades (${adv.skills.length})</summary>
+          <div class="status" style="margin-top:6px;">${adv.skills.map(s => `Nv.${s.level} — ${s.name}`).join('<br>')}</div>
+         </details>`
+      : `<div class="status">Sem log de habilidades</div>`;
+
+    const runeEntries = Object.entries(adv.runeCounts);
+    const runesHtml = runeEntries.length
+      ? runeEntries.map(([n,c]) => `${n} x${c}`).join(', ')
+      : 'nenhuma registrada';
+
+    const laningHtml = adv.laning
+      ? `Ouro: ${adv.laning.gold10} &middot; XP: ${adv.laning.xp10 ?? '-'} &middot; Last hits: ${adv.laning.lh10 ?? '-'}`
+      : 'sem dados';
+
+    return `
+      <div class="bench-player">
+        <div class="bench-player-header">
+          <span class="hero">${heroName(p.hero_id)}</span>
+          <span class="team-tag ${isDire ? 'dire' : 'radiant'}">${isDire ? 'DIRE' : 'RADIANT'}</span>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Aos 10 min</div><div>${laningHtml}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Stun aplicado</div><div>${adv.stuns != null ? adv.stuns + 's' : 'N/D'}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Participação em fights</div><div>${adv.teamfight != null ? adv.teamfight + '%' : 'N/D'}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Camps empilhados</div><div>${adv.campsStacked ?? 'N/D'}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Buybacks usados</div><div>${adv.buybacks}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Multi-kills</div><div>${adv.multiKills.length ? adv.multiKills.join(', ') : 'nenhum'}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Wards (obs/sentry)</div><div>colocadas ${adv.obsPlaced}/${adv.senPlaced} &middot; perdidas ${adv.obsLost}/${adv.senLost}</div>
+        </div>
+        <div class="bench-row" style="grid-template-columns: 140px 1fr;">
+          <div class="bench-label">Runas coletadas</div><div>${runesHtml}</div>
+        </div>
+        <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">${itemsHtml}${skillsHtml}</div>
+      </div>
+    `;
+  }).join('');
+  showBlock('advancedBlock', true);
+}
+
+// ---------- BENCHMARKS ----------
+const BENCH_STATS = [
+  { key: 'gold_per_min', label: 'Ouro/min', get: p => p.gold_per_min },
+  { key: 'xp_per_min', label: 'XP/min', get: p => p.xp_per_min },
+  { key: 'last_hits_per_min', label: 'Last hits/min', get: (p, min) => (p.last_hits || 0) / min },
+  { key: 'hero_damage_per_min', label: 'Dano/min', get: (p, min) => (p.hero_damage || 0) / min },
+  { key: 'hero_healing_per_min', label: 'Cura/min', get: (p, min) => (p.hero_healing || 0) / min },
+];
+
+function estimatePercentile(curve, actual){
+  if (!curve || !curve.length) return null;
+  const pts = curve.slice().sort((a,b) => a.value - b.value);
+  if (actual <= pts[0].value) return pts[0].percentile * 100;
+  if (actual >= pts[pts.length-1].value) return pts[pts.length-1].percentile * 100;
+  for (let i = 0; i < pts.length - 1; i++){
+    const a = pts[i], b = pts[i+1];
+    if (actual >= a.value && actual <= b.value){
+      const frac = (b.value === a.value) ? 0 : (actual - a.value) / (b.value - a.value);
+      return (a.percentile + frac * (b.percentile - a.percentile)) * 100;
+    }
+  }
+  return pts[pts.length-1].percentile * 100;
+}
+
+async function getBenchmark(heroId){
+  if (benchCache[heroId]) return benchCache[heroId];
+  const data = await fetchJSON(`${API}/benchmarks?hero_id=${heroId}`);
+  benchCache[heroId] = data.result;
+  return data.result;
+}
+
+async function renderBenchmarks(match){
+  const grid = document.getElementById('benchGrid');
+  grid.innerHTML = '<div class="status">Carregando benchmarks por herói...</div>';
+  showBlock('benchBlock', true);
+
+  const min = Math.max(1/60, match.duration / 60);
+  const players = match.players || [];
+  const cards = [];
+  lastBenchReport = [];
+
+  for (const p of players){
+    let benchResult;
+    try {
+      benchResult = await getBenchmark(p.hero_id);
+    } catch (e) {
+      cards.push(`<div class="bench-player"><div class="bench-player-header"><span class="hero">${heroName(p.hero_id)}</span></div><div class="status err">Erro ao carregar benchmark: ${e.message}</div></div>`);
+      lastBenchReport.push({ hero: heroName(p.hero_id), team: p.player_slot >= 128 ? 'Dire' : 'Radiant', stats: [] });
+      continue;
+    }
+    const isDire = p.player_slot >= 128;
+    const statEntries = [];
+    const rows = BENCH_STATS.map(stat => {
+      const curve = benchResult ? benchResult[stat.key] : null;
+      const actual = stat.get(p, min);
+      const pct = curve ? estimatePercentile(curve, actual) : null;
+      const pctDisplay = pct == null ? 'N/D' : `${Math.round(pct)}%`;
+      const barWidth = pct == null ? 0 : Math.max(2, Math.min(100, pct));
+      statEntries.push({ label: stat.label, actual: Math.round(actual), percentile: pct == null ? null : Math.round(pct) });
+      return `
+        <div class="bench-row">
+          <div class="bench-label">${stat.label}</div>
+          <div class="bench-bar-bg"><div class="bench-bar-fill" style="width:${barWidth}%"></div></div>
+          <div class="bench-pct">${pctDisplay}</div>
+        </div>
+      `;
+    }).join('');
+    lastBenchReport.push({ hero: heroName(p.hero_id), team: isDire ? 'Dire' : 'Radiant', personaname: p.personaname || null, stats: statEntries });
+    cards.push(`
+      <div class="bench-player">
+        <div class="bench-player-header">
+          <span class="hero">${heroName(p.hero_id)}</span>
+          <span class="team-tag ${isDire ? 'dire' : 'radiant'}">${isDire ? 'DIRE' : 'RADIANT'}</span>
+        </div>
+        ${rows}
+      </div>
+    `);
+    await sleep(150);
+  }
+
+  grid.innerHTML = cards.join('') || '<div class="status">Sem dados de benchmark disponíveis.</div>';
+}
+
+// ---------- RELATÓRIO PARA COPIAR ----------
+function playerLine(p, duration){
+  const min = Math.max(1/60, duration / 60);
+  const heroDmgMin = Math.round((p.hero_damage || 0) / min);
+  return [
+    heroName(p.hero_id),
+    p.personaname || (p.account_id ? 'id ' + p.account_id : 'Anônimo'),
+    `K/D/A ${p.kills}/${p.deaths}/${p.assists}`,
+    `GPM ${p.gold_per_min ?? '-'}`,
+    `XPM ${p.xp_per_min ?? '-'}`,
+    `LH/DN ${p.last_hits ?? '-'}/${p.denies ?? '-'}`,
+    `Dano em heróis ${p.hero_damage ?? '-'} (${heroDmgMin}/min)`,
+    `Cura ${p.hero_healing ?? '-'}`,
+    `Dano em torres ${p.tower_damage ?? '-'}`,
+    `Net worth ${p.net_worth ?? '-'}`,
+  ].join(' | ');
+}
+
+function advSeries(arr){
+  if (!Array.isArray(arr) || !arr.length) return 'sem dados (partida não parseada)';
+  return arr.map((v, i) => `${i}m: ${v}`).join(', ');
+}
+
+function buildReportText(match){
+  const lines = [];
+  lines.push('=== PARTIDA DE DOTA 2 — DADOS PARA ANÁLISE ===');
+  lines.push(`ID da partida: ${match.match_id}`);
+  lines.push('');
+  lines.push('--- VISÃO GERAL ---');
+  lines.push(`Vencedor: ${match.radiant_win ? 'Radiant' : 'Dire'}`);
+  lines.push(`Duração: ${fmtTime(match.duration)}`);
+  lines.push(`Modo de jogo: ${gameModeLabel(match.game_mode)}`);
+  lines.push(`MMR médio: ${match.avg_mmr ?? 'N/D'}`);
+  lines.push('');
+
+  const players = match.players || [];
+  lines.push('--- JOGADORES: RADIANT ---');
+  players.filter(p => p.player_slot < 128).forEach(p => lines.push(playerLine(p, match.duration)));
+  lines.push('');
+  lines.push('--- JOGADORES: DIRE ---');
+  players.filter(p => p.player_slot >= 128).forEach(p => lines.push(playerLine(p, match.duration)));
+  lines.push('');
+
+  lines.push('--- DETALHES AVANÇADOS POR JOGADOR ---');
+  players.forEach(p => {
+    const isDire = p.player_slot >= 128;
+    const adv = extractAdvanced(p, match.duration);
+    lines.push(`${heroName(p.hero_id)} (${isDire ? 'Dire' : 'Radiant'})${p.personaname ? ' — ' + p.personaname : ''}`);
+    lines.push(`  Aos 10 min: ouro ${adv.laning ? adv.laning.gold10 : 'N/D'}, xp ${adv.laning ? adv.laning.xp10 : 'N/D'}, last hits ${adv.laning ? adv.laning.lh10 : 'N/D'}`);
+    lines.push(`  Stun aplicado: ${adv.stuns ?? 'N/D'}s | Participação em teamfights: ${adv.teamfight != null ? adv.teamfight + '%' : 'N/D'} | Camps empilhados: ${adv.campsStacked ?? 'N/D'} | Buybacks: ${adv.buybacks}`);
+    lines.push(`  Multi-kills: ${adv.multiKills.length ? adv.multiKills.join(', ') : 'nenhum'}`);
+    lines.push(`  Wards: observadoras colocadas ${adv.obsPlaced} (perdidas ${adv.obsLost}) | sentinelas colocadas ${adv.senPlaced} (perdidas ${adv.senLost})`);
+    const runeEntries = Object.entries(adv.runeCounts);
+    lines.push(`  Runas coletadas: ${runeEntries.length ? runeEntries.map(([n,c]) => `${n} x${c}`).join(', ') : 'nenhuma'}`);
+    lines.push(`  Build de itens: ${adv.purchases.length ? adv.purchases.map(i => `[${fmtTime(i.time)}] ${i.name}`).join(', ') : 'sem dados'}`);
+    lines.push(`  Ordem de habilidades: ${adv.skills.length ? adv.skills.map(s => `Nv${s.level}:${s.name}`).join(' > ') : 'sem dados'}`);
+    lines.push('');
+  });
+
+  lines.push('--- VANTAGEM DE OURO POR MINUTO (positivo = Radiant, negativo = Dire) ---');
+  lines.push(advSeries(match.radiant_gold_adv));
+  lines.push('');
+  lines.push('--- VANTAGEM DE XP POR MINUTO (positivo = Radiant, negativo = Dire) ---');
+  lines.push(advSeries(match.radiant_xp_adv));
+  lines.push('');
+
+  lines.push('--- LINHA DO TEMPO DE EVENTOS ---');
+  if (lastTimelineEvents.length){
+    lastTimelineEvents.forEach(e => lines.push(`[${fmtTime(e.time)}] ${e.text}`));
+  } else {
+    lines.push('sem dados (partida não parseada)');
+  }
+  lines.push('');
+
+  lines.push('--- BENCHMARKS (percentil comparado à média de quem jogou o mesmo herói, 0-100) ---');
+  if (lastBenchReport.length){
+    lastBenchReport.forEach(b => {
+      lines.push(`${b.hero} (${b.team})${b.personaname ? ' — ' + b.personaname : ''}`);
+      if (b.stats.length){
+        b.stats.forEach(s => lines.push(`  ${s.label}: valor ${s.actual}, percentil ${s.percentile == null ? 'N/D' : s.percentile + '%'}`));
+      } else {
+        lines.push('  sem dados de benchmark');
+      }
+    });
+  } else {
+    lines.push('sem dados');
+  }
+
+  return lines.join('\n');
+}
+
+async function copyAllData(){
+  if (!lastMatch){
+    setStatus('Nenhuma partida carregada ainda.', true);
+    return;
+  }
+  const text = buildReportText(lastMatch);
+  const btn = document.getElementById('copyBtn');
+  try {
+    if (navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+    } else {
+      throw new Error('clipboard API indisponível neste contexto');
+    }
+  } catch (e) {
+    // fallback para contextos sem Clipboard API (ex: arquivo aberto via file://)
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch (e2) {
+      document.body.removeChild(ta);
+      setStatus('Não foi possível copiar automaticamente. Selecione e copie o texto manualmente.', true);
+      console.log(text);
+      return;
+    }
+    document.body.removeChild(ta);
+  }
+  const original = btn.textContent;
+  btn.textContent = 'Copiado!';
+  setTimeout(() => { btn.textContent = original; }, 1800);
+}
+
+// ---------- ÚLTIMAS PARTIDAS POR STEAM ID ----------
+const STEAM64_BASE = 76561197960265728n;
+
+function toAccountId(raw){
+  const digits = raw.trim();
+  if (!/^\d+$/.test(digits)) return null;
+  if (digits.length >= 15){
+    try {
+      const id64 = BigInt(digits);
+      const accId = id64 - STEAM64_BASE;
+      if (accId <= 0n) return null;
+      return accId.toString();
+    } catch (e) { return null; }
+  }
+  return digits; // já é um account_id de 32 bits
+}
+
+function setRecentStatus(msg, isErr){
+  const el = document.getElementById('recentStatus');
+  el.textContent = msg;
+  el.className = 'status' + (isErr ? ' err' : '');
+}
+
+function fmtDate(unixSec){
+  if (!unixSec) return '';
+  const d = new Date(unixSec * 1000);
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+    ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+async function loadRecentMatches(){
+  const raw = document.getElementById('steamId').value;
+  const accountId = toAccountId(raw);
+  if (!accountId){
+    setRecentStatus('Steam ID / Account ID inválido.', true);
+    return;
+  }
+
+  const btn = document.getElementById('loadRecentBtn');
+  btn.disabled = true;
+  document.getElementById('recentMatches').innerHTML = '';
+  setRecentStatus('Buscando últimas partidas...');
+
+  try {
+    await loadHeroConstants();
+    const matches = await fetchJSON(`${API}/players/${accountId}/matches?limit=5`);
+    if (!matches.length){
+      setRecentStatus('Nenhuma partida encontrada para esse ID (perfil pode estar privado no Dota 2).', true);
+      return;
+    }
+    renderRecentMatches(matches);
+    setRecentStatus(`${matches.length} partida(s) encontrada(s). Solicitando processamento (parse) de cada uma...`);
+
+    for (const m of matches){
+      const row = document.getElementById(`match-row-${m.match_id}`);
+      const statusEl = row?.querySelector('.parse-status');
+      try {
+        await fetch(`${API}/request/${m.match_id}`, { method: 'POST' });
+        if (statusEl) statusEl.textContent = 'parse solicitado ✓';
+      } catch (e) {
+        if (statusEl) statusEl.textContent = 'erro ao solicitar parse';
+      }
+      await sleep(400);
+    }
+    setRecentStatus(`Processamento solicitado para ${matches.length} partida(s). Aguarde alguns instantes e clique em "Analisar" em cada uma.`);
+  } catch (e) {
+    setRecentStatus(`Erro ao buscar partidas: ${e.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderRecentMatches(matches){
+  const wrap = document.getElementById('recentMatches');
+  wrap.innerHTML = matches.map(m => {
+    const isRadiant = m.player_slot < 128;
+    const won = isRadiant === m.radiant_win;
+    return `
+      <div class="match-row" id="match-row-${m.match_id}">
+        <span class="hero">${heroName(m.hero_id)}</span>
+        <span class="result ${won ? 'win' : 'loss'}">${won ? 'VITÓRIA' : 'DERROTA'}</span>
+        <span class="meta">${fmtDate(m.start_time)} &middot; ${fmtTime(m.duration)} &middot; ${gameModeLabel(m.game_mode)}</span>
+        <span class="parse-status">solicitando parse...</span>
+        <button class="btn-ghost row-actions" data-match-id="${m.match_id}">Analisar</button>
+      </div>
+    `;
+  }).join('');
+
+  wrap.querySelectorAll('button[data-match-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('matchId').value = btn.dataset.matchId;
+      analyze();
+      document.getElementById('overviewBlock').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+}
+
+document.getElementById('loadRecentBtn').addEventListener('click', loadRecentMatches);
+document.getElementById('steamId').addEventListener('keydown', e => { if (e.key === 'Enter') loadRecentMatches(); });
+
+// ---------- MAIN ----------
+let lastMatchId = null;
+
+async function analyze(){
+  const idInput = document.getElementById('matchId');
+  const id = idInput.value.trim();
+  if (!/^\d+$/.test(id)){
+    setStatus('ID de partida inválido — use apenas números.', true);
+    return;
+  }
+  lastMatchId = id;
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('parseBtn').style.display = 'none';
+  hideAllBlocks();
+  setStatus('Carregando dados da partida...');
+
+  try {
+    await loadHeroConstants();
+    const match = await fetchJSON(`${API}/matches/${id}`);
+    lastMatch = match;
+
+    renderOverview(match);
+    renderAdvChart('goldChart', match.radiant_gold_adv, 'Ouro');
+    renderAdvChart('xpChart', match.radiant_xp_adv, 'Experiência');
+    showBlock('chartBlock', true);
+    renderPlayerTables(match);
+    renderAdvanced(match);
+    renderTimeline(match);
+
+    const parsed = Array.isArray(match.radiant_gold_adv) && Array.isArray(match.objectives);
+    if (!parsed){
+      setStatus('Partida carregada, mas ainda não foi totalmente processada (parseada) — gráficos, linha do tempo e benchmarks podem estar incompletos.', true);
+      document.getElementById('parseBtn').style.display = 'inline-block';
+    } else {
+      setStatus('Análise concluída.');
+    }
+
+    await renderBenchmarks(match);
+    document.getElementById('copyBtn').style.display = 'inline-block';
+  } catch (e) {
+    setStatus(`Erro ao carregar partida ${id}: ${e.message}`, true);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', analyze);
+document.getElementById('matchId').addEventListener('keydown', e => { if (e.key === 'Enter') analyze(); });
+document.getElementById('copyBtn').addEventListener('click', copyAllData);
+
+document.getElementById('parseBtn').addEventListener('click', async () => {
+  if (!lastMatchId) return;
+  document.getElementById('parseBtn').disabled = true;
+  setStatus('Solicitando processamento da partida ao OpenDota...');
+  try {
+    await fetch(`${API}/request/${lastMatchId}`, { method: 'POST' });
+    setStatus('Processamento solicitado. Aguarde alguns instantes e clique em "Analisar" novamente.');
+  } catch (e) {
+    setStatus(`Erro ao solicitar processamento: ${e.message}`, true);
+  } finally {
+    document.getElementById('parseBtn').disabled = false;
+  }
+});
+</script>
+</body>
+</html>
